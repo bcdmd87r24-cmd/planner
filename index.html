@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070a10">
+  <title>Мой планировщик</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="script.js?v=3" defer></script>
+</head>
+<body>
+  <main class="planner">
+    <header class="masthead">
+      <p class="brand">Мой планировщик</p>
+      <nav aria-label="Разделы приложения">
+        <button data-view="calendar" aria-current="page">Календарь</button>
+        <button data-view="sections">Разделы</button>
+        <button data-view="history">История</button>
+        <button class="settings-button" data-view="settings" aria-label="Настройки" title="Настройки"><span aria-hidden="true">⚙︎</span></button>
+      </nav>
+    </header>
+    <button id="add-event" class="accent" type="button">+ Добавить событие</button>
+    <p id="storage-error" role="alert" hidden></p>
+    <p id="backup-reminder" class="panel notice" hidden>Пора сохранить резервную копию. Она доступна в настройках.</p>
+    <aside id="reminders" class="panel notice" aria-live="polite" hidden>
+      <h2>Напоминания</h2><ul id="reminder-list" class="section-list"></ul>
+    </aside>
+    <section id="calendar" class="panel" aria-labelledby="month-title">
+      <div class="month-bar">
+        <button id="previous-month" class="arrow" aria-label="Предыдущий месяц">‹</button>
+        <h1 id="month-title" aria-live="polite"></h1>
+        <button id="next-month" class="accent"></button>
+      </div>
+      <div class="day-bar" aria-label="Быстрый переход к дню">
+        <button id="yesterday" class="arrow" aria-label="Вчера">‹</button>
+        <button id="today" aria-controls="review">Сегодня</button>
+        <button id="tomorrow" class="arrow" aria-label="Завтра">›</button>
+      </div>
+      <details class="jump">
+        <summary>Выбрать месяц и год</summary>
+        <form id="jump-form" class="controls">
+          <label>Месяц <select id="jump-month"></select></label>
+          <label>Год <input id="jump-year" type="number" min="2026" max="9999" step="1" required></label>
+          <button type="submit">Перейти</button>
+        </form>
+      </details>
+      <label class="filter">Раздел <select id="calendar-filter"></select></label>
+      <div class="week" aria-hidden="true">
+        <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+      </div>
+      <div id="dates" class="dates" aria-label="Дни месяца"></div>
+      <ul id="legend" class="legend" aria-label="Цвета разделов"></ul>
+      <button id="today-review" class="review-card accent" type="button" hidden>
+        <strong>Сегодня</strong><span id="review-count"></span><span aria-hidden="true">›</span>
+      </button>
+    </section>
+    <section id="review" class="panel detail" aria-labelledby="review-title" hidden>
+      <button id="review-back" type="button">‹ К календарю</button>
+      <h1 id="review-title" tabindex="-1">Сегодня</h1>
+      <ul id="review-sections" class="section-list"></ul>
+    </section>
+    <section id="day" class="panel detail" aria-labelledby="day-title" hidden>
+      <button id="back">‹ К календарю</button>
+      <div class="month-bar">
+        <button id="previous-day" class="arrow" aria-label="Предыдущий день">‹</button>
+        <h1 id="day-title" tabindex="-1" aria-live="polite"></h1>
+        <button id="next-day" class="arrow" aria-label="Следующий день">›</button>
+      </div>
+      <label id="day-filter-label" class="filter">Раздел <select id="day-filter"></select></label>
+      <p id="day-empty">На этот день пока нет событий.</p>
+      <ul id="day-events" class="section-list"></ul>
+      <section id="untimed-group" aria-labelledby="untimed-title" hidden>
+        <h2 id="untimed-title">Без времени</h2><ul id="untimed-events" class="section-list"></ul>
+      </section>
+    </section>
+    <section id="sections" class="panel detail" aria-labelledby="sections-title" hidden>
+      <h1 id="sections-title" tabindex="-1">Разделы</h1>
+      <ul id="section-list" class="section-list"></ul>
+      <form id="section-form" class="controls">
+        <label>Название раздела <input id="section-name" required maxlength="80"></label>
+        <label>Цвет <input id="section-color" type="color" value="#429bff"></label>
+        <button id="section-save" class="accent" type="submit">Добавить раздел</button>
+        <button id="section-cancel" type="button" hidden>Отмена</button>
+        <p id="section-status" role="status"></p>
+      </form>
+    </section>
+    <section id="history" class="panel detail" hidden>
+      <h1 id="history-title" tabindex="-1">История и пропуски</h1>
+      <h2>Просроченные дела</h2><ul id="overdue-list" class="section-list"></ul>
+      <h2>Неотмеченные приёмы</h2><ul id="untaken-list" class="section-list"></ul>
+      <h2>История отметок</h2><ul id="history-list" class="section-list"></ul>
+    </section>
+    <dialog id="event-dialog" aria-labelledby="event-title">
+      <h2 id="event-title">Событие</h2>
+      <form id="event-form" class="event-fields">
+        <label>Название <input id="event-name" maxlength="200" required></label>
+        <label>Раздел <select id="event-section"></select></label>
+        <label>Дата начала <input id="event-date" type="date" min="2026-01-01" max="9999-12-31" required></label>
+        <label>Время <input id="event-time" type="time"></label>
+        <label id="dosage-field" hidden>Назначенная дозировка <input id="event-dosage" maxlength="200"></label>
+        <label>Повтор <select id="event-repeat">
+          <option value="once">Один раз</option><option value="daily">Каждый день</option>
+          <option value="weekdays">Выбранные дни недели</option><option value="weekly">Каждую неделю</option>
+          <option value="monthly">Каждый месяц</option><option value="yearly">Каждый год</option>
+        </select></label>
+        <fieldset id="event-weekdays" hidden><legend>Дни недели</legend>
+          <label><input type="checkbox" id="weekday-1"> Пн</label><label><input type="checkbox" id="weekday-2"> Вт</label>
+          <label><input type="checkbox" id="weekday-3"> Ср</label><label><input type="checkbox" id="weekday-4"> Чт</label>
+          <label><input type="checkbox" id="weekday-5"> Пт</label><label><input type="checkbox" id="weekday-6"> Сб</label>
+          <label><input type="checkbox" id="weekday-7"> Вс</label>
+        </fieldset>
+        <label id="end-field" hidden>Дата окончания включительно <input id="event-end" type="date" min="2026-01-01" max="9999-12-31"></label>
+        <label>Напомнить за N минут <input id="event-reminder" type="number" min="0" max="1440" step="1"></label>
+        <label>Комментарий <textarea id="event-comment" maxlength="2000" rows="2"></textarea></label>
+        <p id="event-error" role="alert"></p>
+        <div class="controls"><button type="submit" class="accent">Сохранить</button><button id="event-close" type="button">Закрыть</button></div>
+      </form>
+    </dialog>
+    <section id="settings" class="panel detail" aria-labelledby="settings-title" hidden>
+      <h1 id="settings-title" tabindex="-1">Настройки</h1>
+      <form id="settings-form">
+        <label>Время обзора дня <input name="reviewTime" type="time" required></label>
+        <label>Напоминание о копии, дней <input name="backupReminderDays" type="number" min="1" max="365" required></label>
+        <button class="accent" type="submit">Сохранить</button>
+        <p id="settings-status" role="status"></p>
+      </form>
+          <section class="import-box" aria-labelledby="import-title">
+        <h2 id="import-title">Импорт событий</h2>
+        <label for="import-file">Файл events.json</label>
+        <input id="import-file" type="file" accept=".json,application/json">
+        <p id="import-status" role="status"></p>
+        <ol id="import-preview"></ol>
+        <div class="controls" id="import-actions" hidden>
+          <button id="import-confirm" class="accent" type="button">Добавить события</button>
+          <button id="import-cancel" type="button">Отмена</button>
+        </div>
+      </section>
+          <section class="import-box" aria-labelledby="backup-title">
+        <h2 id="backup-title">Резервная копия</h2>
+        <button id="backup-export" class="accent" type="button">Скачать копию</button>
+        <label for="backup-file">Восстановить из JSON</label>
+        <input id="backup-file" type="file" accept=".json,application/json">
+        <p id="backup-status" role="status"></p>
+        <ul id="backup-conflicts"></ul>
+        <div id="backup-actions" class="controls" hidden>
+          <button id="backup-confirm" type="button">Восстановить</button>
+          <button id="backup-cancel" type="button">Отмена</button>
+        </div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>
